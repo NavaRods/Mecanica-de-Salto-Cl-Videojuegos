@@ -25,7 +25,7 @@ MAX_FALL_SPEED = 10 # Límite de aceleración en caída
 # Propiedades de los Bloques
 BLOCK_WIDTH = 80
 BLOCK_HEIGHT = 20
-PLATFORM_LIFESPAN_MS = 4000 # 4 segundos
+PLATFORM_LIFESPAN_MS = 3000 # 3 segundos
 
 # Crafteo y Materiales
 SOLID_BLOCK_COST = 3

@@ -4,9 +4,14 @@ import pygame
 from settings import *
 
 class Platform(pygame.sprite.Sprite):
-    def __init__(self, x, y, width, height, block_type="solid"):
+    def __init__(self, x, y, width, height, block_type="solid", is_temporary=False):
         super().__init__()
         self.block_type = block_type
+        self.is_temporary = is_temporary
+        
+        # Tiempo de creación para bloques temporales
+        if self.is_temporary:
+            self.created_at = pygame.time.get_ticks()
         
         # ... (el resto del código de la plataforma sin cambios)
         if self.block_type == "solid":

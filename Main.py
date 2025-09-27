@@ -128,7 +128,20 @@ class Game:
         self.player.update(self.platforms)
         self.collectibles.update()
         
-        # Sin limpieza de plataformas temporales: todas las plataformas permanecen
+        # Eliminar bloques temporales que han expirado
+        current_time = pygame.time.get_ticks()
+        blocks_to_remove = []
+        
+        for platform in self.platforms:
+            if hasattr(platform, 'is_temporary') and platform.is_temporary:
+                if current_time - platform.created_at > PLATFORM_LIFESPAN_MS:
+                    blocks_to_remove.append(platform)
+        
+        # Remover bloques expirados
+        for block in blocks_to_remove:
+            self.platforms.remove(block)
+            self.all_sprites.remove(block)
+            print(f"Bloque {block.block_type} eliminado por tiempo")
 
         # Colisión con materiales
         hits = pygame.sprite.spritecollide(self.player, self.collectibles, False)
@@ -142,7 +155,19 @@ class Game:
         self.screen.fill(BLACK)
         
         # Dibuja los sprites de forma controlada
-        self.platforms.draw(self.screen)
+        current_time = pygame.time.get_ticks()
+        for platform in self.platforms:
+            # Dibujar plataforma normal
+            self.screen.blit(platform.image, platform.rect)
+            
+            # Efecto visual para bloques temporales que están a punto de desaparecer
+            if hasattr(platform, 'is_temporary') and platform.is_temporary:
+                time_left = PLATFORM_LIFESPAN_MS - (current_time - platform.created_at)
+                if time_left < 1000:  # Último segundo
+                    # Parpadeo rojo cuando está a punto de desaparecer
+                    if (current_time // 200) % 2:  # Parpadea cada 200ms
+                        pygame.draw.rect(self.screen, (255, 0, 0), platform.rect, 3)
+        
         self.player.image.fill(PLAYER_COLOR) # Asegura que el jugador tenga color si lo cambiamos después
         self.screen.blit(self.player.image, self.player.rect)
 
@@ -155,28 +180,70 @@ class Game:
         material_text = self.font.render(f"Materiales: {self.player.materials}", True, WHITE)
         self.screen.blit(material_text, (10, 10))
         
-        # UI para mostrar inventario
-        inventory_text = self.font.render(f"Inventario:", True, WHITE)
-        self.screen.blit(inventory_text, (10, 40))
-        
-        solid_inv_text = self.small_font.render(f"Sólidos: {self.player.inventory['solid_blocks']}", True, WHITE)
-        self.screen.blit(solid_inv_text, (20, 65))
-        
-        tramp_inv_text = self.small_font.render(f"Trampolines: {self.player.inventory['trampoline_blocks']}", True, WHITE)
-        self.screen.blit(tramp_inv_text, (20, 85))
-        
-        propulsor_inv_text = self.small_font.render(f"Propulsores: {self.player.inventory['propulsor_blocks']}", True, WHITE)
-        self.screen.blit(propulsor_inv_text, (20, 105))
+        # UI para mostrar inventario - Barra visual
+        self.draw_inventory_bar()
         
         # UI para mostrar bloque seleccionado
         selected_text = self.font.render(f"Seleccionado: {self.selected_block.capitalize()}", True, WHITE)
-        self.screen.blit(selected_text, (10, 130))
+        self.screen.blit(selected_text, (10, 120))
         
         # Dibujar menú de creación si está abierto
         if self.crafting_menu_open:
             self.draw_crafting_menu()
 
         pygame.display.flip()
+    
+    def draw_inventory_bar(self):
+        """Dibuja una barra de inventario visual con iconos y cantidades"""
+        # Posición y tamaño de la barra
+        bar_x = 10
+        bar_y = 40
+        bar_width = 280
+        bar_height = 80
+        
+        # Fondo de la barra
+        pygame.draw.rect(self.screen, (40, 40, 40), (bar_x, bar_y, bar_width, bar_height))
+        pygame.draw.rect(self.screen, WHITE, (bar_x, bar_y, bar_width, bar_height), 2)
+        
+        # Título de la barra
+        title_text = self.small_font.render("Inventario", True, WHITE)
+        self.screen.blit(title_text, (bar_x + 5, bar_y + 5))
+        
+        # Espaciado entre elementos
+        item_width = 80
+        item_height = 45
+        start_x = bar_x + 10
+        start_y = bar_y + 25
+        
+        # Datos de cada tipo de bloque
+        block_types = [
+            ("solid", "Sólido", PLATFORM_COLOR, self.player.inventory['solid_blocks']),
+            ("trampoline", "Tramp", TRAMPOLINE_COLOR, self.player.inventory['trampoline_blocks']),
+            ("propulsor", "Prop", PROPULSOR_COLOR, self.player.inventory['propulsor_blocks'])
+        ]
+        
+        for i, (block_type, name, color, count) in enumerate(block_types):
+            item_x = start_x + i * (item_width + 5)
+            item_y = start_y
+            
+            # Fondo del elemento
+            element_rect = (item_x, item_y, item_width, item_height)
+            pygame.draw.rect(self.screen, (60, 60, 60), element_rect)
+            pygame.draw.rect(self.screen, WHITE, element_rect, 1)
+            
+            # Icono del bloque (rectángulo pequeño con el color del bloque)
+            icon_size = 15
+            icon_x = item_x + 5
+            icon_y = item_y + 5
+            pygame.draw.rect(self.screen, color, (icon_x, icon_y, icon_size, icon_size))
+            
+            # Nombre del bloque
+            name_text = self.small_font.render(name, True, WHITE)
+            self.screen.blit(name_text, (icon_x + icon_size + 5, icon_y))
+            
+            # Cantidad
+            count_text = self.small_font.render(f"x{count}", True, WHITE)
+            self.screen.blit(count_text, (icon_x + icon_size + 5, icon_y + 15))
     
     def draw_crafting_menu(self):
         """Dibuja el menú de creación de bloques"""
@@ -245,7 +312,7 @@ class Game:
             x = self.player.rect.centerx - (BLOCK_WIDTH // 2)
             y = self.player.rect.bottom + 5
             
-            p = Platform(x, y, BLOCK_WIDTH, BLOCK_HEIGHT, self.selected_block)
+            p = Platform(x, y, BLOCK_WIDTH, BLOCK_HEIGHT, self.selected_block, is_temporary=True)
             self.all_sprites.add(p)
             self.platforms.add(p)
             
